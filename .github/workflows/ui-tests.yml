@@ -1,0 +1,46 @@
+name: UI Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  chromium:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Check out the project
+        uses: actions/checkout@v6
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build
+        run: dotnet build saucedemo-ui-automation.slnx
+
+      - name: Install Chromium
+        run: pwsh -File ./SauceDemo.UiTests/bin/Debug/net10.0/playwright.ps1 install --with-deps chromium
+
+      - name: Run UI tests
+        run: >
+          dotnet test saucedemo-ui-automation.slnx --no-build
+          --logger "trx;LogFileName=ui-tests.trx"
+          --results-directory TestResults
+          -- "NUnit.WorkDirectory=${{ github.workspace }}"
+
+      - name: Upload test results and diagnostics
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-test-results
+          path: |
+            TestResults/*.trx
+            artifacts/*.png
+            artifacts/*-trace.zip
